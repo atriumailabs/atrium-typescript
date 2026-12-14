@@ -5,7 +5,7 @@ code, follow their runs live, answer their approvals, and manage your workspace,
 role and your key allow.
 
 ```sh
-npm install @atrium-ai/sdk
+npm install atrium-ai
 ```
 
 Node.js 22 or later. Server-side only: the client refuses to run in a web browser, where anyone
@@ -24,7 +24,7 @@ export ATRIUM_BASE_URL=https://your-atrium.example.com/api/public/v1
 ```
 
 ```ts
-import { Atrium } from '@atrium-ai/sdk';
+import { Atrium } from 'atrium-ai';
 
 const atrium = new Atrium(); // reads ATRIUM_API_KEY and ATRIUM_BASE_URL
 
