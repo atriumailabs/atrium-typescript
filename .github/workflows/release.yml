@@ -61,12 +61,14 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: package
-      - name: Publish (skipped if this version is already on npm)
+      # Staged: the trusted publisher may only stage; a maintainer approves the version on
+      # npmjs.com (Staged Packages) with two-factor authentication before it goes live.
+      - name: Stage on npm (skipped if this version is already on npm)
         run: |
           set -euo pipefail
           name=$(tar -xzOf ./*.tgz package/package.json | jq -r .name)
           if npm view "$name@${GITHUB_REF_NAME#v}" version >/dev/null 2>&1; then echo "already published"; exit 0; fi
-          npm publish ./*.tgz --provenance --access public
+          npm stage publish ./*.tgz --provenance --access public
       - name: GitHub release
         run: |
           gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && exit 0
