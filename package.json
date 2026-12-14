@@ -1,0 +1,58 @@
+{
+  "name": "@atrium-ai/sdk",
+  "version": "1.0.0",
+  "description": "The official TypeScript SDK for the Atrium API: run agents and manage your workspace, as far as your role allows.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\"",
+    "build": "npm run clean && tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "openapi-typescript": "7.13.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/atriumailabs/atrium-typescript.git"
+  },
+  "homepage": "https://github.com/atriumailabs/atrium-typescript#readme",
+  "bugs": {
+    "url": "https://github.com/atriumailabs/atrium-typescript/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "keywords": [
+    "atrium",
+    "ai",
+    "agents",
+    "sdk",
+    "api",
+    "mcp"
+  ]
+}
