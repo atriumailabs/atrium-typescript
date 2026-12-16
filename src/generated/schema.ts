@@ -241,7 +241,7 @@ export interface paths {
         get?: never;
         /**
          * Switch a plugin on or off for an agent
-         * @description Plugins installed from the marketplace. Switching on is refused when the platform keeps the plugin off. In raw HTTP, send a "/" in the name as %2F; the SDKs do this for you.
+         * @description Plugins installed from the marketplace. Switching on is refused when your plan keeps the plugin off. In raw HTTP, send a "/" in the name as %2F; the SDKs do this for you.
          *
          *     Needs the key scope `agent_settings:write`, and the key's person must be allowed to do this in the web app. Works only while an owner has turned on workspace management through API keys.
          */
@@ -307,7 +307,7 @@ export interface paths {
         get?: never;
         /**
          * Switch a skill on or off for an agent
-         * @description Switching on is refused when an admin or the platform keeps the skill off. In raw HTTP, send a "/" in the name as %2F; the SDKs do this for you.
+         * @description Switching on is refused when an admin rule or your plan keeps the skill off. In raw HTTP, send a "/" in the name as %2F; the SDKs do this for you.
          *
          *     Needs the key scope `agent_settings:write`, and the key's person must be allowed to do this in the web app. Works only while an owner has turned on workspace management through API keys.
          */
@@ -596,7 +596,7 @@ export interface paths {
         put?: never;
         /**
          * Answer an approval
-         * @description Allows the waiting action once, or denies it. `approval_id` comes from the run’s `pending` or its `approval.requested` event.
+         * @description Allows the waiting action once, or denies it. `approval_id` comes from the run’s `pending` or its `approval.requested` event. A service account’s key can only deny a command Atrium can’t show in full (`approval_incomplete`). A run started over A2A is answered only there (`a2a_run`).
          *
          *     Needs the key scopes `runs:write` and `runs:approve`.
          */
@@ -618,7 +618,7 @@ export interface paths {
         put?: never;
         /**
          * Answer a question
-         * @description Answers the question the run is waiting on. `clarify_id` comes from the run’s `pending` or its `clarify.requested` event.
+         * @description Answers the question the run is waiting on. `clarify_id` comes from the run’s `pending` or its `clarify.requested` event. A run started over A2A is answered only there (`a2a_run`).
          *
          *     Needs the key scopes `runs:write` and `runs:approve`.
          */
@@ -1445,12 +1445,16 @@ export interface components {
             object: "list";
         };
         Member: {
+            /** Format: date-time */
+            added_at?: string;
             email: string;
             /** @enum {string} */
             kind?: "person" | "service";
+            last_active_at?: string | null;
             name: string;
             /** @enum {string} */
             role: "owner" | "admin" | "billing_admin" | "agent_builder" | "member";
+            sign_in?: ("passkey" | "sso" | "google" | "github" | "microsoft" | "email")[];
             /** @enum {string} */
             status: "active" | "invited";
             sub: string;
@@ -1492,6 +1496,12 @@ export interface components {
         Run: {
             /** Format: uuid */
             agent_id: string;
+            /** @description Every approval the run waits on, in the order asked; `pending` shows a question first. Always sent by this version; absent from servers older than it. */
+            approvals?: {
+                /** @description For an approval: whether this key may approve it (`once`). A service account's key approves only a command Atrium holds in full; false means it can only be denied. Absent from servers older than this field. */
+                approvable?: boolean;
+                id: string;
+            }[];
             /** Format: uuid */
             conversation_id: string;
             /** Format: date-time */
@@ -1528,8 +1538,10 @@ export interface components {
             /** @constant */
             object: "list";
         };
-        /** @description Only the person who started the run can answer it. */
+        /** @description What the run waits on: its first open question, else its first approval. Only the person who started the run can answer it. */
         RunPending: {
+            /** @description For an approval: whether this key may approve it (`once`). A service account's key approves only a command Atrium holds in full; false means it can only be denied. Absent from servers older than this field. */
+            approvable?: boolean;
             id: string;
             /** @enum {string} */
             kind: "approval" | "clarify";
@@ -1698,6 +1710,7 @@ export interface components {
         };
         Usage: {
             by_agent: {
+                agent_id: string;
                 calls: number;
                 chats: number;
                 cost: number;
@@ -1723,7 +1736,12 @@ export interface components {
                 output_tokens: number;
             }[];
             daily: {
+                calls: number;
+                chats: number;
+                cost: number;
                 day: string;
+                input_tokens: number;
+                output_tokens: number;
                 tokens: number;
             }[];
             days: number;
@@ -1777,6 +1795,13 @@ export interface components {
             event_types: ("run.completed" | "run.failed" | "run.cancelled" | "run.interrupted" | "run.waiting")[];
             /** Format: uuid */
             id: string;
+            last_delivery: {
+                /** Format: date-time */
+                at: string;
+                http_status: number | null;
+                /** @enum {string} */
+                status: "pending" | "delivering" | "delivered" | "failed" | "skipped";
+            } | null;
             mine: boolean;
             /** WebhookEndpointOwner */
             owner: {
@@ -1815,6 +1840,13 @@ export interface components {
                 event_types: ("run.completed" | "run.failed" | "run.cancelled" | "run.interrupted" | "run.waiting")[];
                 /** Format: uuid */
                 id: string;
+                last_delivery: {
+                    /** Format: date-time */
+                    at: string;
+                    http_status: number | null;
+                    /** @enum {string} */
+                    status: "pending" | "delivering" | "delivered" | "failed" | "skipped";
+                } | null;
                 mine: boolean;
                 /** WebhookEndpointCreatedEndpointOwner */
                 owner: {
@@ -1920,6 +1952,13 @@ export interface components {
                 event_types: ("run.completed" | "run.failed" | "run.cancelled" | "run.interrupted" | "run.waiting")[];
                 /** Format: uuid */
                 id: string;
+                last_delivery: {
+                    /** Format: date-time */
+                    at: string;
+                    http_status: number | null;
+                    /** @enum {string} */
+                    status: "pending" | "delivering" | "delivered" | "failed" | "skipped";
+                } | null;
                 mine: boolean;
                 /** WebhookSecretRotatedEndpointOwner */
                 owner: {
@@ -2046,7 +2085,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -2195,7 +2234,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -2325,7 +2364,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -2517,7 +2556,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -2694,7 +2733,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -2891,7 +2930,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -3029,7 +3068,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -3165,7 +3204,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -3341,7 +3380,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -3517,7 +3556,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -3715,7 +3754,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -3909,7 +3948,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -4086,7 +4125,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`, `blocked_by_admin`, `not_offered`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`, `blocked_by_admin`, `not_offered`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -4365,7 +4404,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -4387,7 +4426,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The request conflicts with the current state. Codes: `conflict`, `conversation_busy`, `idempotency_conflict`, `idempotency_in_progress`. */
+            /** @description The request conflicts with the current state. Codes: `conflict`, `conversation_busy`, `a2a_conversation`, `idempotency_conflict`, `idempotency_in_progress`. */
             409: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -4559,7 +4598,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -4736,7 +4775,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`, `blocked_by_admin`, `not_offered`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`, `blocked_by_admin`, `not_offered`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -4867,10 +4906,13 @@ export interface operations {
         parameters: {
             query?: {
                 actor?: string;
+                area?: string;
                 cursor?: string;
+                from?: string;
                 limit?: number;
                 outcome?: "allowed" | "refused" | "failed";
                 source?: "atrium" | "studio" | "system" | "platform";
+                to?: string;
             };
             header?: {
                 /** @description The API version the caller was written for; `2026-12-13` (the newest) is the default. A version with an end date is answered with `Deprecation` and `Sunset` headers. */
@@ -4934,7 +4976,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -5083,7 +5125,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -5243,7 +5285,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -5403,7 +5445,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -5564,7 +5606,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -5721,7 +5763,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -5870,7 +5912,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -6027,7 +6069,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -6176,7 +6218,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -6336,7 +6378,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -6557,7 +6599,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -6683,7 +6725,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -6824,7 +6866,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `approvals_disabled`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `approvals_disabled`, `a2a_run`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -6846,7 +6888,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The request conflicts with the current state. Codes: `conflict`, `run_not_waiting`. */
+            /** @description The request conflicts with the current state. Codes: `conflict`, `run_not_waiting`, `approval_incomplete`. */
             409: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -7022,7 +7064,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `approvals_disabled`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `approvals_disabled`, `a2a_run`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -7218,7 +7260,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -7368,7 +7410,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -7541,7 +7583,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -7700,7 +7742,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -7849,7 +7891,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -8009,7 +8051,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -8158,7 +8200,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -8319,7 +8361,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -8487,7 +8529,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -8639,7 +8681,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -8812,7 +8854,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -8964,7 +9006,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */
@@ -9134,7 +9176,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
+            /** @description The key or the person may not do this. Codes: `insufficient_scope`, `api_keys_disabled`, `forbidden`, `a2a_key`, `api_management_disabled`, `agent_limited_key`, `session_required`. */
             403: {
                 headers: {
                     /** @description Quote this when asking for help. */

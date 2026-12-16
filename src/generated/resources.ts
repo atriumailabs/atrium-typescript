@@ -104,7 +104,7 @@ export class Agents extends Resource {
   /**
    * Switch a skill on or off for an agent
    *
-   * Switching on is refused when an admin or the platform keeps the skill off. In raw HTTP, send a "/" in the name as %2F; the SDKs do this for you.
+   * Switching on is refused when an admin rule or your plan keeps the skill off. In raw HTTP, send a "/" in the name as %2F; the SDKs do this for you.
    *
    * Needs the key scope `agent_settings:write`, and the key's person must be allowed to do this in the web app. Works only while an owner has turned on workspace management through API keys.
    */
@@ -115,7 +115,7 @@ export class Agents extends Resource {
   /**
    * Switch a plugin on or off for an agent
    *
-   * Plugins installed from the marketplace. Switching on is refused when the platform keeps the plugin off. In raw HTTP, send a "/" in the name as %2F; the SDKs do this for you.
+   * Plugins installed from the marketplace. Switching on is refused when your plan keeps the plugin off. In raw HTTP, send a "/" in the name as %2F; the SDKs do this for you.
    *
    * Needs the key scope `agent_settings:write`, and the key's person must be allowed to do this in the web app. Works only while an owner has turned on workspace management through API keys.
    */
@@ -345,7 +345,7 @@ export class Runs extends Resource {
   /**
    * Answer an approval
    *
-   * Allows the waiting action once, or denies it. `approval_id` comes from the run’s `pending` or its `approval.requested` event.
+   * Allows the waiting action once, or denies it. `approval_id` comes from the run’s `pending` or its `approval.requested` event. A service account’s key can only deny a command Atrium can’t show in full (`approval_incomplete`). A run started over A2A is answered only there (`a2a_run`).
    *
    * Needs the key scopes `runs:write` and `runs:approve`.
    */
@@ -356,7 +356,7 @@ export class Runs extends Resource {
   /**
    * Answer a question
    *
-   * Answers the question the run is waiting on. `clarify_id` comes from the run’s `pending` or its `clarify.requested` event.
+   * Answers the question the run is waiting on. `clarify_id` comes from the run’s `pending` or its `clarify.requested` event. A run started over A2A is answered only there (`a2a_run`).
    *
    * Needs the key scopes `runs:write` and `runs:approve`.
    */
